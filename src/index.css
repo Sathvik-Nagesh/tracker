@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg: #0A0A0D;
+    --surface: #131318;
+    --border: #000000;
+    --neon-green: #00FF9C;
+    --neon-magenta: #FF2E9A;
+    --amber: #FFD600;
+    --text: #F5F5F5;
+  }
+  
+  html, body {
+    @apply bg-[var(--bg)] text-[var(--text)];
+    font-family: 'Inter', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Archivo Black', sans-serif;
+    font-weight: 400;
+  }
+  
+  .mono-digits {
+    font-family: 'JetBrains Mono', 'Space Mono', monospace;
+  }
+}
+
+@layer utilities {
+  .brutalist-border {
+    border: 3px solid var(--border);
+  }
+  
+  .brutalist-shadow {
+    box-shadow: 6px 6px 0 var(--neon-green);
+  }
+
+  .brutalist-shadow-magenta {
+    box-shadow: 6px 6px 0 var(--neon-magenta);
+  }
+
+  /* Scanline overlay */
+  .crt-scanline {
+    pointer-events: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(
+      rgba(18, 16, 16, 0) 50%,
+      rgba(0, 0, 0, 0.25) 50%,
+      rgba(0, 0, 0, 0.25) 100%
+    );
+    background-size: 100% 4px;
+    z-index: 50;
+    opacity: 0.8;
+  }
+
+  /* Glitch animation for rank changes */
+  .glitch-flicker {
+    animation: glitch-anim 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  }
+
+  @keyframes glitch-anim {
+    0% { transform: translate(0); }
+    20% { transform: translate(-2px, 1px); }
+    40% { transform: translate(-1px, -1px); opacity: 0.8; }
+    60% { transform: translate(2px, 1px); opacity: 0.9; }
+    80% { transform: translate(1px, -1px); opacity: 1; }
+    100% { transform: translate(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glitch-flicker {
+      animation: none;
+    }
+  }
+}

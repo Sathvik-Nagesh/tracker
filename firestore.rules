@@ -1,0 +1,36 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if the user is modifying their own data
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      // Anyone authenticated can read user profiles (needed for leaderboard)
+      allow read: if isAuthenticated();
+      // Only the user themselves can write to their profile
+      allow write: if isOwner(uid);
+
+      match /entries/{date} {
+        // Anyone authenticated can read entries (needed for leaderboard)
+        allow read: if isAuthenticated();
+        
+        // Only the user themselves can write their entries
+        // Note: We relaxed the strict boolean checks to support numbers and text notes
+        allow write: if isOwner(uid);
+      }
+    }
+    
+    // Explicit rule for collectionGroup('entries') queries
+    match /{path=**}/entries/{date} {
+      allow read: if isAuthenticated();
+    }
+  }
+}
