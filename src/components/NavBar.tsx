@@ -4,7 +4,7 @@ import { LayoutDashboard, Trophy, User } from 'lucide-react';
 
 export function NavBar() {
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-bg brutalist-border-t border-t-4 border-border z-40 p-2 pb-safe">
+    <nav className="fixed bottom-0 left-0 right-0 bg-[var(--bg)] brutalist-border-t border-t-4 border-[var(--border)] z-[60] p-2 pb-safe">
       <div className="max-w-md mx-auto flex justify-around">
         <NavLink 
           to="/" 

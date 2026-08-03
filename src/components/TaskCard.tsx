@@ -58,20 +58,18 @@ export function TaskCard({ task, value, onUpdate }: TaskCardProps) {
     <button
       onClick={() => onUpdate(task.id, !isCompleted)}
       className={clsx(
-        "w-full flex items-center justify-between p-4 brutalist-border transition-all duration-100 ease-in-out transform active:scale-95",
+        "w-full h-full min-h-[100px] flex flex-col items-center justify-center gap-2 p-3 brutalist-border transition-all duration-100 ease-in-out transform active:scale-95",
         isCompleted 
           ? "bg-green-neon text-bg brutalist-shadow" 
           : "bg-surface text-text brutalist-shadow-magenta"
       )}
       style={{
-        boxShadow: isCompleted ? '6px 6px 0 var(--neon-green)' : '6px 6px 0 var(--neon-magenta)',
+        boxShadow: isCompleted ? '4px 4px 0 var(--neon-green)' : '4px 4px 0 var(--neon-magenta)',
         borderColor: 'var(--border)'
       }}
     >
-      <div className="flex flex-col items-start">
-        <span className="font-display text-lg tracking-wide">{task.label}</span>
-      </div>
-      <div className="mono-digits font-bold">
+      <div className="font-display text-sm text-center leading-tight uppercase">{task.label}</div>
+      <div className="mono-digits font-bold text-xs bg-bg text-text px-2 py-1 brutalist-border mt-1">
         +{task.points}
       </div>
     </button>

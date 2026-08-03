@@ -3,10 +3,14 @@ import { type User, onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from '../firebase';
 import { doc, getDoc } from 'firebase/firestore';
 
+import { type TaskDef } from '../config/tasks';
+
 interface UserProfile {
   displayName: string;
   skillGoal: string;
   createdAt: number;
+  customTasks?: TaskDef[];
+  theme?: string;
 }
 
 interface AuthContextType {
@@ -36,6 +40,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         setProfile(docSnap.data() as UserProfile);
+      } else {
+        const defaultProfile = {
+          displayName: 'Operative',
+          skillGoal: '',
+          createdAt: Date.now(),
+          customTasks: [],
+          theme: 'green',
+        };
+        // Use setDoc instead of getDoc
+        const { setDoc } = await import('firebase/firestore');
+        await setDoc(docRef, defaultProfile, { merge: true });
+        setProfile(defaultProfile);
       }
     } catch (e) {
       console.error("Error fetching profile", e);

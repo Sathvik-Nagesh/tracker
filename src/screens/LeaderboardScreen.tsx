@@ -45,6 +45,7 @@ export function LeaderboardScreen() {
             name={u.name}
             points={u.points}
             streak={u.streak}
+            badges={u.badges}
             isCurrentUser={u.uid === user?.uid}
           />
         ))}

@@ -8,9 +8,12 @@ interface LeaderboardRowProps {
   points: number;
   streak: number;
   isCurrentUser: boolean;
+  badges?: string[];
 }
 
-export function LeaderboardRow({ rank, name, points, streak, isCurrentUser }: LeaderboardRowProps) {
+import { BADGES } from '../config/badges';
+
+export function LeaderboardRow({ rank, name, points, streak, isCurrentUser, badges = [] }: LeaderboardRowProps) {
   const [hasChanged, setHasChanged] = useState(false);
   const prevRank = useRef(rank);
   
@@ -43,8 +46,16 @@ export function LeaderboardRow({ rank, name, points, streak, isCurrentUser }: Le
           {rank < 10 ? `0${rank}` : rank}
         </div>
         <div>
-          <div className="font-display truncate max-w-[120px] uppercase leading-tight">
-            {name}
+          <div className="font-display max-w-[120px] uppercase leading-tight flex items-center gap-2">
+            <span className="truncate">{name}</span>
+            {badges.length > 0 && (
+              <div className="flex gap-1 text-sm flex-shrink-0">
+                {badges.slice(0, 3).map(badgeId => {
+                  const b = BADGES.find(x => x.id === badgeId);
+                  return b ? <span key={badgeId} title={b.name}>{b.icon}</span> : null;
+                })}
+              </div>
+            )}
           </div>
           <div className={clsx("text-[10px] uppercase font-bold tracking-widest mt-0.5", userRank.colorClass)}>
             {userRank.name}

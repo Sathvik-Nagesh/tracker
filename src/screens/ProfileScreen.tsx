@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { StatCard } from '../components/StatCard';
 import { auth, db } from '../firebase';
 import { signOut, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '../contexts/ToastContext';
 import { useEntries } from '../hooks/useEntries';
 import { Heatmap } from '../components/Heatmap';
@@ -11,15 +11,20 @@ import { getRank } from '../utils/ranks';
 import { calculatePoints, isTaskRequired, isTaskCompleted } from '../utils/points';
 import { addDays, format } from 'date-fns';
 import { TASKS } from '../config/tasks';
+import { BADGES } from '../config/badges';
+import { AnalyticsChart } from '../components/AnalyticsChart';
+import { useTheme, type Theme } from '../contexts/ThemeContext';
 import clsx from 'clsx';
 
 export function ProfileScreen() {
   const { user, profile, refreshProfile } = useAuth();
   const { entries } = useEntries(user?.uid);
   const { addToast } = useToast();
+  const { theme, setTheme } = useTheme();
   
   const [editingGoal, setEditingGoal] = useState(false);
   const [editingName, setEditingName] = useState(false);
+  const [activeTab, setActiveTab] = useState<'overview' | 'records' | 'config'>('overview');
   
   const [skillGoal, setSkillGoal] = useState(profile?.skillGoal || '');
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
@@ -43,7 +48,7 @@ export function ProfileScreen() {
   const saveGoal = async () => {
     if (!user) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid), { skillGoal });
+      await setDoc(doc(db, 'users', user.uid), { skillGoal }, { merge: true });
       await refreshProfile();
       setEditingGoal(false);
       addToast('Skill goal updated', 'success');
@@ -55,7 +60,7 @@ export function ProfileScreen() {
   const saveName = async () => {
     if (!user) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid), { displayName });
+      await setDoc(doc(db, 'users', user.uid), { displayName }, { merge: true });
       await refreshProfile();
       setEditingName(false);
       addToast('Display name updated', 'success');
@@ -130,6 +135,14 @@ export function ProfileScreen() {
 
   const userRank = getRank(totalPoints);
 
+  const stats = {
+    totalPoints,
+    streak,
+    perfectDays,
+    totalDaysLogged: entries.length
+  };
+  const unlockedBadges = BADGES.filter(b => b.isUnlocked(stats));
+
   return (
     <div className="space-y-6">
       <header className="brutalist-border p-6 bg-surface brutalist-shadow relative overflow-hidden">
@@ -144,11 +157,11 @@ export function ProfileScreen() {
           
           <div className="w-full">
             {!editingName ? (
-              <div className="flex items-center gap-4 mb-1">
-                <h1 className="text-2xl font-display uppercase tracking-wider truncate">
-                  {profile?.displayName || 'Operative'}
+              <div className="flex items-center gap-4 mb-1 min-w-0 w-full">
+                <h1 className="text-2xl font-display uppercase tracking-wider truncate flex-1">
+                  {profile?.displayName || 'User'}
                 </h1>
-                <button onClick={() => setEditingName(true)} className="text-xs text-green-neon uppercase hover:underline flex-shrink-0 border border-green-neon px-2 py-0.5">Edit</button>
+                <button onClick={() => setEditingName(true)} className="text-xs text-green-neon uppercase hover:underline flex-shrink-0 border border-green-neon px-2 py-0.5 ml-auto">Edit</button>
               </div>
             ) : (
               <div className="flex gap-2 mb-2 w-full">
@@ -167,7 +180,7 @@ export function ProfileScreen() {
             <div className="text-xs font-bold flex items-center gap-3 mt-2">
               <div className="flex items-center gap-1 text-gray-400">
                 <span className="inline-block w-2 h-2 bg-green-neon rounded-sm animate-pulse"></span>
-                <span>STATUS: ONLINE</span>
+                <span>ACTIVE</span>
               </div>
               <span className="text-gray-600">|</span>
               <span className={clsx("uppercase tracking-widest", userRank.colorClass)}>
@@ -178,61 +191,125 @@ export function ProfileScreen() {
         </div>
       </header>
 
-      <div className="brutalist-border p-4 bg-bg relative">
-        {/* Terminal prompt styling */}
-        <div className="flex justify-between items-center mb-4 border-b-2 border-border pb-2">
-          <h2 className="text-sm font-bold uppercase tracking-widest text-green-neon flex items-center gap-2">
-            <span className="text-text">&gt;</span> CURRENT DIRECTIVE
-          </h2>
-          {!editingGoal ? (
-            <button onClick={() => setEditingGoal(true)} className="text-xs text-gray-400 hover:text-green-neon uppercase transition-colors">Edit</button>
-          ) : (
-            <button onClick={saveGoal} className="text-xs text-bg bg-green-neon px-2 py-1 uppercase font-bold">Save</button>
-          )}
+      <div className="flex border-b-2 border-border mb-6">
+        <button 
+          onClick={() => setActiveTab('overview')} 
+          className={clsx("flex-1 p-3 text-sm font-bold uppercase tracking-widest transition-colors border-r-2 border-border", activeTab === 'overview' ? "bg-green-neon text-bg" : "bg-surface text-gray-500 hover:bg-bg")}
+        >Overview</button>
+        <button 
+          onClick={() => setActiveTab('records')} 
+          className={clsx("flex-1 p-3 text-sm font-bold uppercase tracking-widest transition-colors border-r-2 border-border", activeTab === 'records' ? "bg-green-neon text-bg" : "bg-surface text-gray-500 hover:bg-bg")}
+        >Records</button>
+        <button 
+          onClick={() => setActiveTab('config')} 
+          className={clsx("flex-1 p-3 text-sm font-bold uppercase tracking-widest transition-colors", activeTab === 'config' ? "bg-green-neon text-bg" : "bg-surface text-gray-500 hover:bg-bg")}
+        >Config</button>
+      </div>
+
+      {activeTab === 'overview' && (
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <div className="brutalist-border p-4 bg-bg relative">
+            <div className="flex justify-between items-center mb-4 border-b-2 border-border pb-2">
+              <h2 className="text-sm font-bold uppercase tracking-widest text-green-neon flex items-center gap-2">
+                <span className="text-text">&gt;</span> CURRENT GOAL
+              </h2>
+              {!editingGoal ? (
+                <button onClick={() => setEditingGoal(true)} className="text-xs text-gray-400 hover:text-green-neon uppercase transition-colors">Edit</button>
+              ) : (
+                <button onClick={saveGoal} className="text-xs text-bg bg-green-neon px-2 py-1 uppercase font-bold">Save</button>
+              )}
+            </div>
+            
+            {!editingGoal ? (
+              <div className="text-lg font-display text-text pl-4 border-l-2 border-gray-800 py-1">
+                {profile?.skillGoal || 'NO GOAL ASSIGNED.'}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="text-green-neon animate-pulse">_</span>
+                <input 
+                  type="text" 
+                  className="w-full bg-surface border-2 border-border p-2 text-text focus:outline-none focus:border-green-neon transition-colors font-display"
+                  value={skillGoal}
+                  onChange={(e) => setSkillGoal(e.target.value)}
+                  autoFocus
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <StatCard label="Total Points" value={totalPoints.toString()} highlight />
+            <StatCard label="Perfect Days" value={perfectDays.toString()} />
+            <StatCard label="Current Streak" value={streak.toString()} />
+            <StatCard label="Total Days Logged" value={entries.length.toString()} />
+          </div>
+
+          <AnalyticsChart entries={entries} customTasks={profile?.customTasks || []} />
         </div>
-        
-        {!editingGoal ? (
-          <div className="text-lg font-display text-text pl-4 border-l-2 border-gray-800 py-1">
-            {profile?.skillGoal || 'NO DIRECTIVE ASSIGNED.'}
+      )}
+
+      {activeTab === 'records' && (
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <Heatmap entries={entries} />
+
+          <div className="brutalist-border p-4 bg-surface mt-6">
+            <h2 className="text-sm font-bold uppercase tracking-widest text-green-neon mb-4">Achievements</h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {BADGES.map(b => {
+                const unlocked = unlockedBadges.includes(b);
+                return (
+                  <div key={b.id} className={clsx("p-3 border-2 flex flex-col items-center text-center gap-2 transition-all", unlocked ? "border-green-neon bg-bg text-text" : "border-border opacity-50 grayscale bg-bg")}>
+                    <div className="text-3xl">{b.icon}</div>
+                    <div className="font-display text-sm uppercase">{b.name}</div>
+                    <div className="text-[10px] text-gray-400 leading-tight">{b.description}</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-green-neon animate-pulse">_</span>
-            <input 
-              type="text" 
-              className="w-full bg-surface border-2 border-border p-2 text-text focus:outline-none focus:border-green-neon transition-colors font-display"
-              value={skillGoal}
-              onChange={(e) => setSkillGoal(e.target.value)}
-              autoFocus
-            />
+        </div>
+      )}
+
+      {activeTab === 'config' && (
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <CustomTasksSection profile={profile} user={user} refreshProfile={refreshProfile} addToast={addToast} />
+
+          <div className="brutalist-border p-4 bg-surface mt-6">
+            <h2 className="text-sm font-bold uppercase tracking-widest text-green-neon mb-4">Terminal Theme</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {(['green', 'amber', 'cyan', 'magenta'] as Theme[]).map(t => (
+                <button 
+                  key={t}
+                  onClick={() => setTheme(t)}
+                  className={clsx(
+                    "p-3 border-2 uppercase font-display text-sm transition-all",
+                    theme === t ? "border-green-neon bg-bg text-green-neon" : "border-border bg-bg text-gray-500 hover:border-gray-500"
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
-      </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <StatCard label="Total Points" value={totalPoints.toString()} highlight />
-        <StatCard label="Perfect Days" value={perfectDays.toString()} />
-        <StatCard label="Current Streak" value={streak.toString()} />
-        <StatCard label="Total Days Logged" value={entries.length.toString()} />
-      </div>
+          <div className="space-y-4 mt-6">
+            <button 
+              onClick={handlePasswordReset}
+              className="w-full brutalist-border p-4 bg-bg text-text font-display uppercase tracking-wider hover:border-green-neon hover:text-green-neon transition-colors"
+            >
+              Reset Password
+            </button>
 
-      <Heatmap entries={entries} />
-
-      <div className="space-y-4 mt-6">
-        <button 
-          onClick={handlePasswordReset}
-          className="w-full brutalist-border p-4 bg-bg text-text font-display uppercase tracking-wider hover:border-green-neon hover:text-green-neon transition-colors"
-        >
-          Reset Password
-        </button>
-
-        <button 
-          onClick={handleSignOut}
-          className="w-full brutalist-border p-4 bg-surface text-magenta-neon font-display uppercase tracking-wider hover:bg-magenta-neon hover:text-bg transition-colors"
-        >
-          Sign Out
-        </button>
-      </div>
+            <button 
+              onClick={handleSignOut}
+              className="w-full brutalist-border p-4 bg-surface text-magenta-neon font-display uppercase tracking-wider hover:bg-magenta-neon hover:text-bg transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -241,4 +318,89 @@ function parseAndSubtract(dateStr: string, days: number) {
   const d = new Date(dateStr);
   d.setDate(d.getDate() - days);
   return d.toISOString().split('T')[0];
+}
+
+function CustomTasksSection({ profile, user, refreshProfile, addToast }: any) {
+  const [newLabel, setNewLabel] = useState('');
+  const [newPoints, setNewPoints] = useState(1);
+  const [loading, setLoading] = useState(false);
+
+  const customTasks = profile?.customTasks || [];
+
+  const handleAdd = async () => {
+    if (!newLabel.trim()) return;
+    setLoading(true);
+    const newTask = {
+      id: 'custom_' + Date.now(),
+      label: newLabel,
+      description: 'Custom Task',
+      points: newPoints,
+      type: 'boolean',
+      frequency: 'daily'
+    };
+    
+    try {
+      await setDoc(doc(db, 'users', user.uid), { 
+        customTasks: [...customTasks, newTask] 
+      }, { merge: true });
+      await refreshProfile();
+      setNewLabel('');
+      setNewPoints(1);
+      addToast('Custom task added', 'success');
+    } catch (err: any) {
+      addToast(err.message, 'error');
+    }
+    setLoading(false);
+  };
+
+  const handleDelete = async (id: string) => {
+    setLoading(true);
+    try {
+      const updated = customTasks.filter((t: any) => t.id !== id);
+      await setDoc(doc(db, 'users', user.uid), { 
+        customTasks: updated 
+      }, { merge: true });
+      await refreshProfile();
+      addToast('Task deleted', 'success');
+    } catch (err: any) {
+      addToast(err.message, 'error');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="brutalist-border p-4 bg-surface mt-6">
+      <h2 className="text-sm font-bold uppercase tracking-widest text-green-neon mb-4">Personal Tasks</h2>
+      <div className="space-y-3 mb-4">
+        {customTasks.map((t: any) => (
+          <div key={t.id} className="flex justify-between items-center p-3 border-2 border-border bg-bg">
+            <div>
+              <div className="font-display uppercase text-sm">{t.label}</div>
+              <div className="text-xs text-amber font-bold">{t.points} PTS</div>
+            </div>
+            <button disabled={loading} onClick={() => handleDelete(t.id)} className="text-red-500 hover:text-red-400 font-bold px-2">X</button>
+          </div>
+        ))}
+        {customTasks.length === 0 && <div className="text-xs text-gray-400">No custom tasks defined.</div>}
+      </div>
+      <div className="flex gap-2">
+        <input 
+          type="text" 
+          placeholder="TASK NAME" 
+          value={newLabel} 
+          onChange={e => setNewLabel(e.target.value)}
+          className="flex-1 bg-bg border-2 border-border p-2 text-sm text-text focus:border-green-neon outline-none uppercase font-display"
+        />
+        <input 
+          type="number" 
+          min="1" 
+          max="5"
+          value={newPoints}
+          onChange={e => setNewPoints(Number(e.target.value))}
+          className="w-16 bg-bg border-2 border-border p-2 text-sm text-center text-text focus:border-green-neon outline-none"
+        />
+        <button disabled={loading} onClick={handleAdd} className="bg-green-neon text-bg px-4 font-bold uppercase">+</button>
+      </div>
+    </div>
+  );
 }

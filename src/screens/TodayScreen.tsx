@@ -9,8 +9,11 @@ import { playClick, playSuccess } from '../utils/audio';
 import clsx from 'clsx';
 
 export function TodayScreen() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { entries, loading, updateEntry } = useEntries(user?.uid);
+  
+  const customTasks = profile?.customTasks || [];
+  const allTasks = [...TASKS, ...customTasks];
   
   const [currentDate, setCurrentDate] = useState(new Date());
   const [showFlash, setShowFlash] = useState(false);
@@ -28,7 +31,7 @@ export function TodayScreen() {
   const todayEntry = entries.find(e => e.date === dateStr) || { date: dateStr } as any;
   const [notesDraft, setNotesDraft] = useState(todayEntry.notes || '');
 
-  const requiredTasks = TASKS.filter(t => isTaskRequired(t, currentDate));
+  const requiredTasks = allTasks.filter(t => isTaskRequired(t, currentDate));
   
   const calculateStreak = () => {
     let streak = 0;
@@ -39,7 +42,7 @@ export function TodayScreen() {
       const entry = entries.find(e => e.date === dStr);
       if (!entry) break;
       
-      const reqs = TASKS.filter(t => isTaskRequired(t, checkDate));
+      const reqs = allTasks.filter(t => isTaskRequired(t, checkDate));
       const completedCount = reqs.filter(t => isTaskCompleted(t, entry)).length;
       
       if (completedCount === reqs.length && reqs.length > 0) {
@@ -53,13 +56,13 @@ export function TodayScreen() {
   };
 
   const streak = calculateStreak();
-  const pointsToday = calculatePoints(todayEntry, entries, streak);
+  const pointsToday = calculatePoints(todayEntry, entries, streak, customTasks);
 
   const handleUpdate = (taskId: string, value: any) => {
     playClick();
     
     const tempEntry = { ...todayEntry, [taskId]: value };
-    const task = TASKS.find(t => t.id === taskId)!;
+    const task = allTasks.find(t => t.id === taskId)!;
     
     if (isTaskCompleted(task, tempEntry)) {
       const otherReqsCompleted = requiredTasks
@@ -87,6 +90,10 @@ export function TodayScreen() {
 
   const isPerfect = requiredTasks.length > 0 && requiredTasks.every(t => isTaskCompleted(t, todayEntry));
 
+  const maxPoints = requiredTasks.reduce((acc, t) => acc + t.points, 0) + (requiredTasks.length > 0 ? 15 : 0);
+  const booleanTasks = requiredTasks.filter(t => t.type === 'boolean');
+  const metricTasks = requiredTasks.filter(t => t.type === 'metric');
+
   return (
     <div className="space-y-6 relative">
       <div 
@@ -113,22 +120,30 @@ export function TodayScreen() {
         >&gt;</button>
       </header>
 
-      <div className="flex justify-between items-center px-2">
-        <div className="text-sm font-bold uppercase tracking-widest text-gray-400">Daily Progress</div>
-        <div className="font-display text-xl text-amber">
-          {pointsToday} PTS
+      <div className="flex justify-between items-center p-4 bg-surface brutalist-border mb-6">
+        <div className="flex flex-col gap-1">
+          <div className="text-sm font-bold uppercase tracking-widest text-gray-400">Daily Progress</div>
+          <div className="text-xs text-gray-500">Reach max points to secure streak.</div>
         </div>
+        <CircularProgress points={pointsToday} total={maxPoints} />
       </div>
 
       <div className="space-y-4">
-        {requiredTasks.map(task => (
-          <TaskCard 
-            key={task.id} 
-            task={task} 
-            value={todayEntry[task.id]} 
-            onUpdate={handleUpdate} 
-          />
-        ))}
+        {booleanTasks.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            {booleanTasks.map(task => (
+              <TaskCard key={task.id} task={task} value={todayEntry[task.id]} onUpdate={handleUpdate} />
+            ))}
+          </div>
+        )}
+        
+        {metricTasks.length > 0 && (
+          <div className="space-y-3">
+            {metricTasks.map(task => (
+              <TaskCard key={task.id} task={task} value={todayEntry[task.id]} onUpdate={handleUpdate} />
+            ))}
+          </div>
+        )}
         {requiredTasks.length === 0 && (
           <div className="text-center text-gray-400 p-8 brutalist-border border-dashed">
             NO REQUIRED TASKS TODAY. REST UP.
@@ -166,6 +181,36 @@ export function TodayScreen() {
             autoFocus
           />
         )}
+      </div>
+    </div>
+  );
+}
+
+function CircularProgress({ points, total }: { points: number, total: number }) {
+  const percentage = Math.min(100, Math.max(0, (points / (total || 1)) * 100));
+  const radius = 30;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+
+  return (
+    <div className="flex items-center justify-center relative w-20 h-20">
+      <svg className="transform -rotate-90 w-full h-full">
+        <circle cx="40" cy="40" r={radius} stroke="var(--bg)" strokeWidth="6" fill="transparent" />
+        <circle 
+          cx="40" 
+          cy="40" 
+          r={radius} 
+          stroke="var(--neon-green)" 
+          strokeWidth="6" 
+          fill="transparent" 
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          className="transition-all duration-1000 ease-out"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center mt-1">
+        <div className="font-display text-xl text-amber leading-none">{points}</div>
       </div>
     </div>
   );

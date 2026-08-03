@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
+  :root, .theme-green {
     --bg: #0A0A0D;
     --surface: #131318;
     --border: #000000;
@@ -9,6 +9,21 @@
     --neon-magenta: #FF2E9A;
     --amber: #FFD600;
     --text: #F5F5F5;
+  }
+
+  .theme-amber {
+    --neon-green: #FFD600;
+    --neon-magenta: #FF8C00;
+  }
+
+  .theme-cyan {
+    --neon-green: #00FFFF;
+    --neon-magenta: #FF00FF;
+  }
+
+  .theme-magenta {
+    --neon-green: #FF2E9A;
+    --neon-magenta: #00FFFF;
   }
   
   html, body {

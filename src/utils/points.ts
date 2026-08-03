@@ -26,15 +26,17 @@ export function isTaskCompleted(task: TaskDef, entry: DailyEntry | undefined): b
 export function calculatePoints(
   todayEntry: DailyEntry,
   allEntries: DailyEntry[], // Assumes entries are sorted by date
-  currentStreak: number
+  currentStreak: number,
+  customTasks: TaskDef[] = []
 ): number {
   let points = 0;
+  const allTasks = [...TASKS, ...customTasks];
 
   // 1. Base Points
   let completedCount = 0;
-  const requiredTasks = TASKS.filter(t => isTaskRequired(t, todayEntry.date));
+  const requiredTasks = allTasks.filter(t => isTaskRequired(t, todayEntry.date));
   
-  TASKS.forEach(task => {
+  allTasks.forEach(task => {
     if (isTaskCompleted(task, todayEntry)) {
       points += task.points;
       if (requiredTasks.find(t => t.id === task.id)) {
@@ -61,7 +63,7 @@ export function calculatePoints(
   );
 
   // 4. Weekly Workout Bonus (+20 if 5/5+)
-  const workoutTask = TASKS.find(t => t.id === 'workout');
+  const workoutTask = allTasks.find(t => t.id === 'workout');
   if (workoutTask) {
     const workoutsThisWeek = thisWeekEntries
       .filter(e => e.date <= todayEntry.date && isTaskCompleted(workoutTask, e)).length;
@@ -71,7 +73,7 @@ export function calculatePoints(
   }
 
   // 5. Weekly Conversation Bonus
-  const convoTask = TASKS.find(t => t.id === 'conversations');
+  const convoTask = allTasks.find(t => t.id === 'conversations');
   if (convoTask) {
     const convosThisWeek = thisWeekEntries
       .filter(e => e.date <= todayEntry.date && isTaskCompleted(convoTask, e)).length;
